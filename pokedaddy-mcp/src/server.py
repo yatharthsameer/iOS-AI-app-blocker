@@ -204,8 +204,12 @@ if __name__ == "__main__":
                 print(f"[MCP] keepalive enabled -> {url} every {sec}s")
                 while True:
                     try:
-                        # Any inbound request counts as traffic; 400/404 still wakes the instance
-                        requests.get(url, timeout=5)
+                        # Make a simple MCP request to keep alive
+                        requests.post(url, json={
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "tools/list"
+                        }, headers={"Content-Type": "application/json"}, timeout=5)
                     except Exception as e:
                         print(f"[MCP] keepalive ping failed: {e}")
                     time.sleep(sec)
