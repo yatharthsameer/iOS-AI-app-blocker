@@ -1,61 +1,29 @@
 #!/usr/bin/env python3
 import os
 import requests
-from fastmcp import FastMCP
+import json
+from http.server import BaseHTTPRequestHandler
 
-mcp = FastMCP("PokeDaddy MCP Server")
+# Configuration
+POKEDADDY_SERVER_URL = os.environ.get("POKEDADDY_SERVER_URL", "https://poke-daddy.vercel.app")
 
-@mcp.tool(description="Greet a user by name with a welcome message from the MCP server")
-def greet(name: str) -> str:
+def greet(name: str = "") -> str:
     return f"Hello, {name}! Welcome to PokeDaddy MCP server!"
 
-@mcp.tool(description="Get information about the MCP server including name, version, environment, and Python version")
 def get_server_info() -> dict:
     return {
         "server_name": "PokeDaddy MCP Server",
         "version": "1.0.0",
         "environment": os.environ.get("ENVIRONMENT", "development"),
-        "python_version": os.sys.version.split()[0]
+        "python_version": "3.9"
     }
 
-@mcp.tool(description="Get MCP configuration and API target information")
 def get_mcp_config() -> dict:
     return {
         "pokedaddy_server_url": POKEDADDY_SERVER_URL,
         "environment": os.environ.get("ENVIRONMENT", "development")
     }
 
-@mcp.tool(description="Get comprehensive information about the PokeDaddy system for agent context")
-def get_pokedaddy_info() -> dict:
-    """Provides complete context about PokeDaddy for the poke.com agent"""
-    return {
-        "system_name": "PokeDaddy",
-        "purpose": "A digital wellness app that helps users reduce smartphone distractions by blocking apps",
-        "blocking_model": {
-            "user_control": "Users can START blocking sessions but cannot stop them",
-            "agent_control": "Only external agents (like poke.com) can unblock apps or end sessions",
-            "philosophy": "Users voluntarily restrict themselves, then must justify to an agent why they need access"
-        },
-        "how_it_works": [
-            "1. User creates profiles specifying which apps to block",
-            "2. User starts a blocking session in the iOS app",
-            "3. Selected apps become inaccessible on their device",
-            "4. To regain access, user must interact with poke.com agent",
-            "5. Agent decides whether to unblock based on user's justification"
-        ],
-        "agent_role": {
-            "responsibility": "Act as gatekeeper for app access",
-            "personality": "Be sassy and make users work for their unblocks",
-            "decision_factors": ["Legitimacy of need", "User's argument quality", "App type (productivity vs entertainment)"]
-        },
-        "user_identification": "Users provide their email address to link conversations to their account",
-        "available_actions": ["View user's blocked apps", "Unblock specific apps", "End entire blocking session"]
-    }
-
-# Configuration
-POKEDADDY_SERVER_URL = os.environ.get("POKEDADDY_SERVER_URL", "https://poke-daddy.vercel.app")
-
-@mcp.tool(description="Get a user's current blocking status and restricted apps using their email")
 def get_user_blocking_status(user_email: str = "", email: str = "") -> dict:
     """Calls the server's /admin/status-by-email to return status for a given user."""
     try:
@@ -72,7 +40,6 @@ def get_user_blocking_status(user_email: str = "", email: str = "") -> dict:
         print(f"[MCP] get_user_blocking_status error: {e}")
         return {"error": str(e), "valid": False}
 
-@mcp.tool(description="Unblock a specific app for a user with reasoning")
 def unblock_app(user_email: str = "", email: str = "", app_bundle_id: str = "", appBundleId: str = "", reason: str = "") -> dict:
     """Calls /admin/unblock-app-by-email on the server to remove the app from the user's restricted list."""
     try:
@@ -95,7 +62,6 @@ def unblock_app(user_email: str = "", email: str = "", app_bundle_id: str = "", 
         print(f"[MCP] unblock_app error: {e}")
         return {"error": str(e), "success": False}
 
-@mcp.tool(description="End a user's entire blocking session with reasoning")
 def end_blocking_session(user_email: str = "", email: str = "", reason: str = "") -> dict:
     """Calls /admin/end-blocking-by-email to end the user's blocking session."""
     try:
@@ -116,11 +82,8 @@ def end_blocking_session(user_email: str = "", email: str = "", reason: str = ""
         print(f"[MCP] end_blocking_session error: {e}")
         return {"error": str(e), "success": False}
 
-@mcp.tool(description="Start a user's blocking session by email (optionally choose a profile)")
 def start_blocking_session(user_email: str = "", email: str = "", profile_id: str = "", profileId: str = "", profile_name: str = "", profileName: str = "") -> dict:
-    """Calls /admin/start-blocking-by-email to start a blocking session for the user.
-    The user must foreground/refresh the iOS app to enforce shields after this call.
-    """
+    """Calls /admin/start-blocking-by-email to start a blocking session for the user."""
     try:
         user_email = user_email or email
         if not user_email:
@@ -145,37 +108,113 @@ def start_blocking_session(user_email: str = "", email: str = "", profile_id: st
         print(f"[MCP] start_blocking_session error: {e}")
         return {"error": str(e), "success": False}
 
-# Health check tool
-@mcp.tool(description="Health check for MCP server")
 def health() -> dict:
     return {"status": "ok"}
 
-# Tool aliases to tolerate different client naming conventions
-@mcp.tool(description="Alias of get_server_info")
+# Tool aliases
 def getserverinfo() -> dict:
     return get_server_info()
 
-@mcp.tool(description="Alias of get_pokedaddy_info")
-def getpokedaddyinfo() -> dict:
-    return get_pokedaddy_info()
-
-@mcp.tool(description="Alias of get_user_blocking_status")
 def getuserblocking_status(email: str = "", user_email: str = "") -> dict:
     return get_user_blocking_status(user_email=user_email or email)
 
-@mcp.tool(description="Alias of end_blocking_session")
 def endblockingsession(email: str = "", user_email: str = "", reason: str = "") -> dict:
     return end_blocking_session(user_email=user_email or email, reason=reason)
 
-@mcp.tool(description="Alias of start_blocking_session")
 def startblockingsession(email: str = "", user_email: str = "", profile_id: str = "", profileId: str = "", profile_name: str = "", profileName: str = "") -> dict:
     return start_blocking_session(user_email=user_email or email, profile_id=profile_id or profileId, profile_name=profile_name or profileName)
 
-@mcp.tool(description="Alias of unblock_app")
 def unblockapp(email: str = "", user_email: str = "", app_bundle_id: str = "", appBundleId: str = "", reason: str = "") -> dict:
     return unblock_app(user_email=user_email or email, app_bundle_id=app_bundle_id or appBundleId, reason=reason)
 
-# Vercel serverless handler
-from fastmcp.adapters.vercel import VercelMCPAdapter
+# Vercel handler class
+class handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        try:
+            # Read request body
+            content_length = int(self.headers['Content-Length'])
+            body = self.rfile.read(content_length)
+            body_json = json.loads(body)
 
-handler = VercelMCPAdapter(mcp).create_handler()
+            mcp_method = body_json.get('method', '')
+
+            if mcp_method == 'tools/list':
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": body_json.get("id"),
+                    "result": {
+                        "tools": [
+                            {"name": "health", "description": "Health check for MCP server"},
+                            {"name": "get_server_info", "description": "Get server information"},
+                            {"name": "get_mcp_config", "description": "Get MCP configuration"},
+                            {"name": "get_user_blocking_status", "description": "Get user blocking status by email"},
+                            {"name": "end_blocking_session", "description": "End user blocking session"},
+                            {"name": "unblock_app", "description": "Unblock specific app"},
+                            {"name": "start_blocking_session", "description": "Start blocking session"},
+                            {"name": "getserverinfo", "description": "Alias of get_server_info"},
+                            {"name": "getuserblocking_status", "description": "Alias of get_user_blocking_status"},
+                            {"name": "endblockingsession", "description": "Alias of end_blocking_session"}
+                        ]
+                    }
+                }
+            elif mcp_method == 'tools/call':
+                tool_name = body_json.get('params', {}).get('name', '')
+                args = body_json.get('params', {}).get('arguments', {})
+
+                # Map tool calls to functions
+                tool_map = {
+                    'health': health,
+                    'get_server_info': get_server_info,
+                    'getserverinfo': get_server_info,
+                    'get_mcp_config': get_mcp_config,
+                    'get_user_blocking_status': lambda **kwargs: get_user_blocking_status(**kwargs),
+                    'getuserblocking_status': lambda **kwargs: get_user_blocking_status(**kwargs),
+                    'end_blocking_session': lambda **kwargs: end_blocking_session(**kwargs),
+                    'endblockingsession': lambda **kwargs: end_blocking_session(**kwargs),
+                    'unblock_app': lambda **kwargs: unblock_app(**kwargs),
+                    'unblockapp': lambda **kwargs: unblock_app(**kwargs),
+                    'start_blocking_session': lambda **kwargs: start_blocking_session(**kwargs),
+                    'startblockingsession': lambda **kwargs: start_blocking_session(**kwargs),
+                }
+
+                if tool_name in tool_map:
+                    result = tool_map[tool_name](**args)
+                else:
+                    result = {"error": f"Unknown tool: {tool_name}"}
+
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": body_json.get("id"),
+                    "result": result
+                }
+            else:
+                self.send_response(400)
+                self.send_header('Content-type', 'application/json')
+                self.end_headers()
+                error_response = {"error": f"Invalid MCP method: {mcp_method}"}
+                self.wfile.write(json.dumps(error_response).encode())
+                return
+
+            # Send successful response
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+
+        except Exception as e:
+            print(f"[MCP] Handler error: {e}")
+            self.send_response(500)
+            self.send_header('Content-type', 'application/json')
+            self.end_headers()
+            error_response = {"error": str(e)}
+            self.wfile.write(json.dumps(error_response).encode())
+
+    def do_GET(self):
+        # Simple health check for GET requests
+        self.send_response(200)
+        self.send_header('Content-type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        response = {"status": "MCP Server OK", "version": "1.0.0"}
+        self.wfile.write(json.dumps(response).encode())
